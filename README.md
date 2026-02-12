@@ -4,22 +4,44 @@ A microservices-based voting application deployed on Kubernetes using Pod and Se
 
 ## Architecture
 
-```
-┌─────────────────┐         ┌─────────────────┐         ┌─────────────────┐
-│  Voting App     │         │   Worker App    │         │  Result App     │
-│  (Python)       │         │   (.NET)        │         │  (Node.js)      │
-│  Port: 30004    │         │                 │         │  Port: 30005    │
-└────────┬────────┘         └───┬─────────┬───┘         └────────┬────────┘
-         │                      │         │                      │
-         ▼                      ▼         ▼                      ▼
-┌─────────────────┐         ┌─────────────────┐
-│     Redis       │         │   PostgreSQL    │
-│   (In-Memory)   │         │   (Database)    │
-│   Port: 6379    │         │   Port: 5432    │
-└─────────────────┘         └─────────────────┘
+```mermaid
+graph TB
+    subgraph Frontend["⬡ Frontend — NodePort Services"]
+        VA["🗳️ Voting App\nPython · Flask\nNodePort :30004"]
+        RA["📊 Result App\nNode.js · Express\nNodePort :30005"]
+    end
+
+    subgraph Data["⬡ Data — ClusterIP Services"]
+        RD["⚡ Redis\nIn-Memory Queue\nClusterIP :6379"]
+        PG["🐘 PostgreSQL 9.6\nPersistent Storage\nClusterIP :5432"]
+    end
+
+    subgraph Processing["⬡ Processing — Background Worker"]
+        WK["⚙️ Worker App\n.NET · Background Process\nNo Service"]
+    end
+
+    VA -- "votes" --> RD
+    RD -- "consumes" --> WK
+    WK -- "writes" --> PG
+    PG -- "reads" --> RA
+
+    style Frontend fill:#111827,stroke:#1e293b,color:#e2e8f0
+    style Data fill:#111827,stroke:#1e293b,color:#e2e8f0
+    style Processing fill:#111827,stroke:#1e293b,color:#e2e8f0
+    style VA fill:#1e3a5f,stroke:#3b82f6,color:#93c5fd
+    style RA fill:#1a3a2a,stroke:#10b981,color:#6ee7b7
+    style RD fill:#3b1a1a,stroke:#ef4444,color:#fca5a5
+    style PG fill:#2d1f5e,stroke:#8b5cf6,color:#c4b5fd
+    style WK fill:#3b2a0a,stroke:#f59e0b,color:#fcd34d
 ```
 
-**Flow:** Voting App → Redis → Worker App → PostgreSQL → Result App
+### Data Flow
+
+```
+Vote → Redis → Worker → PostgreSQL → Result
+```
+
+> **User votes** through the Voting App → vote is queued in **Redis** → **Worker** consumes the queue and writes to **PostgreSQL** → **Result App** reads from PostgreSQL and displays results.
 
 ## Components
 
